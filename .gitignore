@@ -1,0 +1,7 @@
+build/
+dist/
+CocosPlayer.xcodeproj/
+Info.plist
+.DS_Store
+xcuserdata/
+*.xcuserstate

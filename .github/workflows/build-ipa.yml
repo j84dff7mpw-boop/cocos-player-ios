@@ -1,0 +1,25 @@
+name: 构建 iOS 调试工具 IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 XcodeGen
+        run: |
+          brew install xcodegen
+          xcodegen --version
+
+      - name: 构建未签名 IPA
+        run: bash scripts/build.sh
+
+      - name: 上传 IPA 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: CocosPlayer-unsigned-ipa
+          path: dist/CocosPlayer-unsigned.ipa
