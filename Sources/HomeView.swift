@@ -5,6 +5,7 @@ struct HomeView: View {
     @State private var target: GameTarget?
     @State private var showInvalidHint = false
     @StateObject private var history = HistoryStore()
+    @AppStorage("cocos.defaultOrientation") private var defaultOrientation: Int = OrientationMode.auto.rawValue
 
     var body: some View {
         NavigationView {
@@ -40,6 +41,24 @@ struct HomeView: View {
                                 .font(.footnote)
                         }
                     }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("游戏默认方向")
+                                .font(.subheadline)
+                            Spacer()
+                            Text("进入游戏自动生效")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                        Picker("游戏默认方向", selection: $defaultOrientation) {
+                            ForEach(OrientationMode.allCases) { mode in
+                                Text(mode.title).tag(mode.rawValue)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    .padding(.top, 4)
                 }
                 .padding()
 

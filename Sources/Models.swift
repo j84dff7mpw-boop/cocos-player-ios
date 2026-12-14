@@ -1,4 +1,55 @@
 import Foundation
+import UIKit
+
+/// 屏幕方向模式：自动 / 强制竖屏 / 强制横屏
+enum OrientationMode: Int, CaseIterable, Identifiable {
+    case auto = 0
+    case portrait = 1
+    case landscape = 2
+
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .auto: return "自动"
+        case .portrait: return "竖屏"
+        case .landscape: return "横屏"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .auto: return "rectangle.split.2x1"
+        case .portrait: return "rectangle.portrait"
+        case .landscape: return "rectangle"
+        }
+    }
+
+    var mask: UIInterfaceOrientationMask {
+        switch self {
+        case .auto: return .allButUpsideDown
+        case .portrait: return .portrait
+        case .landscape: return .landscape
+        }
+    }
+}
+
+/// 按「地址」记忆方向选择，下次打开同一项目自动生效
+final class OrientationStore {
+    static let shared = OrientationStore()
+    private let key = "cocos.orientationByAddress"
+
+    func mode(for address: String) -> OrientationMode? {
+        let dict = UserDefaults.standard.dictionary(forKey: key) as? [String: Int] ?? [:]
+        return dict[address].flatMap(OrientationMode.init(rawValue:))
+    }
+
+    func save(_ mode: OrientationMode, for address: String) {
+        var dict = UserDefaults.standard.dictionary(forKey: key) as? [String: Int] ?? [:]
+        dict[address] = mode.rawValue
+        UserDefaults.standard.set(dict, forKey: key)
+    }
+}
 
 /// 地址解析：自动补全协议与默认端口（Cocos Creator 预览服务默认 7456）
 enum AddressParser {
