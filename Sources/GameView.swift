@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Combine
 
 private struct BarSizeKey: PreferenceKey {
     static var defaultValue: CGSize = .zero
@@ -31,6 +32,10 @@ struct GameView: View {
     @State private var containerSize: CGSize = .zero
     @State private var orientationMode: OrientationMode = .auto
     @AppStorage("cocos.defaultOrientation") private var defaultOrientation: Int = OrientationMode.auto.rawValue
+
+    @ObservedObject private var net = NetworkMonitor.shared
+    @State private var netToast: String?
+    @State private var lastNetText = ""
 
     private let topInset: CGFloat = 12
 
@@ -80,8 +85,38 @@ struct GameView: View {
         .sheet(isPresented: $showConsole) {
             ConsoleView(model: console)
         }
+        .overlay(alignment: .top) {
+            if let toast = netToast {
+                Text(toast)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.primary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14)))
+                    .padding(.top, 64)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NetworkMonitor.didChange)) { note in
+            let text = (note.userInfo?["text"] as? String) ?? ""
+            guard !text.isEmpty, text != lastNetText else { return }
+            lastNetText = text
+            console.append(level: "info", text: "[network] \(text) · \(net.kindLabel)/\(net.qualityLabel)")
+            withAnimation { netToast = text }
+            let current = text
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                if netToast == current {
+                    withAnimation { netToast = nil }
+                }
+            }
+        }
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = keepAwake
+            NetworkMonitor.shared.editorURL = url
+            NetworkMonitor.shared.start()
+            NetworkMonitor.shared.probeNow()
             // 优先用该地址上次选择的方向，其次用主页设置的默认方向
             let stored = OrientationStore.shared.mode(for: url.absoluteString)
                 ?? OrientationMode(rawValue: defaultOrientation)
@@ -148,6 +183,12 @@ struct GameView: View {
                             Text(orientationLabel)
                                 .font(.system(size: 10, weight: .semibold))
                         }
+                    }
+
+                    Button {
+                        NetworkMonitor.shared.probeNow()
+                    } label: {
+                        Image(systemName: net.iconName)
                     }
 
                     Button {
