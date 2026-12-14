@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import Foundation
 
 struct GameWebView: UIViewRepresentable {
     let url: URL
@@ -31,6 +32,7 @@ struct GameWebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
+        context.coordinator.webView = webView
         webView.isOpaque = false
         webView.backgroundColor = .black
         webView.allowsBackForwardNavigationGestures = false
@@ -59,9 +61,50 @@ struct GameWebView: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         private var parent: GameWebView
+        weak var webView: WKWebView?
+        private var netObserver: NSObjectProtocol?
 
         init(_ parent: GameWebView) {
             self.parent = parent
+            super.init()
+            // 网络状态变化时，把事件推给 Cocos 游戏
+            netObserver = NotificationCenter.default.addObserver(
+                forName: NetworkMonitor.didChange,
+                object: nil,
+                queue: .main
+            ) { [weak self] note in
+                guard let self,
+                      let json = note.userInfo?["json"] as? String else { return }
+                self.injectNetwork(json)
+            }
+        }
+
+        deinit {
+            if let observer = netObserver {
+                NotificationCenter.default.removeObserver(observer)
+            }
+        }
+
+        /// 注入网络快照：设置 window.__cocosPlayerNetwork 并派发 cocosplayer:network 事件
+        private func injectNetwork(_ json: String) {
+            guard let webView else { return }
+            let js = """
+            (function () {
+                try {
+                    var detail = \(json);
+                    window.__cocosPlayerNetwork = detail;
+                    window.dispatchEvent(new CustomEvent('cocosplayer:network', { detail: detail }));
+                } catch (e) {}
+            })();
+            """
+            webView.evaluateJavaScript(js, completionHandler: nil)
+        }
+
+        private func currentNetworkJSON() -> String? {
+            guard let data = try? JSONSerialization.data(withJSONObject: NetworkMonitor.shared.payload()) else {
+                return nil
+            }
+            return String(data: data, encoding: .utf8)
         }
 
         override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
@@ -87,6 +130,10 @@ struct GameWebView: UIViewRepresentable {
         // MARK: - WKNavigationDelegate
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            // 页面加载完成后先同步一次网络快照
+            if let json = currentNetworkJSON() {
+                injectNetwork(json)
+            }
             DispatchQueue.main.async {
                 self.parent.onLoadSuccess?()
             }
