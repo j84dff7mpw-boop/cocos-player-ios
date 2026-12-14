@@ -24,7 +24,7 @@ echo "[3/4] 编译 iphoneos ..."
 BUILD_ARGS=(
     -project CocosPlayer.xcodeproj
     -scheme CocosPlayer
-    -configuration Debug
+    -configuration Release
     -sdk iphoneos
     -destination "generic/platform=iOS"
     -derivedDataPath build
@@ -39,7 +39,7 @@ if [[ -n "${DEVELOPMENT_TEAM:-}" ]]; then
     OUTPUT_NAME="CocosPlayer-signed.ipa"
 else
     echo "    未提供 DEVELOPMENT_TEAM，产出未签名 IPA"
-    xcodebuild "${BUILD_ARGS[@]}" CODE_SIGNING_ALLOWED=NO build
+    xcodebuild "${BUILD_ARGS[@]}" CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build
     OUTPUT_NAME="CocosPlayer-unsigned.ipa"
 fi
 
