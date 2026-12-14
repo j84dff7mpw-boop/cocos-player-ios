@@ -1,0 +1,13 @@
+name: 运行器探测
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 输出
+        run: |
+          echo "ubuntu ok"
+          uname -a
