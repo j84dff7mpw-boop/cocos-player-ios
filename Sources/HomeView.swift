@@ -6,6 +6,7 @@ struct HomeView: View {
     @State private var showInvalidHint = false
     @StateObject private var history = HistoryStore()
     @AppStorage("cocos.defaultOrientation") private var defaultOrientation: Int = OrientationMode.auto.rawValue
+    @ObservedObject private var net = NetworkMonitor.shared
 
     var body: some View {
         NavigationView {
@@ -13,6 +14,19 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("编辑器预览地址")
                         .font(.headline)
+                    HStack(spacing: 6) {
+                        Image(systemName: net.iconName)
+                            .font(.footnote)
+                            .foregroundColor(net.isFakeOnline ? .orange : .secondary)
+                        Text("\(net.kindLabel) · \(net.qualityLabel)")
+                            .font(.footnote)
+                            .foregroundColor(net.isFakeOnline ? .orange : .secondary)
+                        Spacer()
+                        Button("重新检测") {
+                            net.probeNow()
+                        }
+                        .font(.caption)
+                    }
                     TextField("例如 192.168.1.100（默认端口 7456）", text: $input)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
@@ -102,6 +116,9 @@ struct HomeView: View {
                     .padding()
             }
             .navigationTitle("Cocos 真机调试")
+            .onAppear {
+                NetworkMonitor.shared.start()
+            }
             .fullScreenCover(item: $target) { gameTarget in
                 GameView(url: gameTarget.url)
             }
