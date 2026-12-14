@@ -113,3 +113,38 @@ DEVELOPMENT_TEAM=你的TeamID bash scripts/build.sh   # 产出 dist/CocosPlayer-
 
 - 本工具适用于 **Web（浏览器）预览**调试；若项目发布平台是原生 iOS/Android，请用 Creator 构建原生工程调试（原生 JSB 调试走 Creator 官方 DevTools 通道，与本壳无关）。
 - 仅限开发者本人真机调试使用；免费 Apple ID 侧载遵循 Apple 开发者条款（7 天有效期）。
+
+## v1.2.0 网络状态监听
+
+原生实现（`Sources/NetworkMonitor.swift`），能监听：
+
+| 情况 | 检测方式 |
+| --- | --- |
+| 关闭网络 / 断网 | `NWPathMonitor` 路径状态 |
+| WiFi ↔ 蜂窝切换 | `NWPathMonitor` 接口类型 |
+| 4G ↔ 5G 切换 | `CTTelephonyNetworkInfo` 制式变化 |
+| 有信号但上不了网 | 路径显示已连接，但公网探测失败 |
+
+> iOS 沙盒不允许第三方 App 开关 WiFi/蜂窝或切换 4G/5G，App 只能**监听**，系统设置里手动改。
+
+### 游戏侧接入（Cocos 项目里）
+
+网络变化会注入到页面，游戏里可以直接监听：
+
+```js
+window.addEventListener('cocosplayer:network', function (e) {
+    var n = e.detail;   // { kind, kindLabel, radio, quality, fakeOnline, expensive, publicReachable, editorReachable, timestamp }
+    console.log('[net]', n.kindLabel, n.quality);
+    if (n.fakeOnline) {
+        // 有信号但上不了网
+    }
+    if (n.kind === 'offline') {
+        // 断网
+    }
+});
+
+// 也可以随时主动查询当前快照
+var snapshot = window.__cocosPlayerNetwork;
+```
+
+`quality` 三种取值：`可上网` / `仅局域网` / `连上但上不了网`。
